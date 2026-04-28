@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "PinyinSearch Pro • 智能拼音搜索",
-  "description": "PinyinSearch Pro 是一个支持拼音搜索的智能浏览器扩展，集成 FlexSearch 全文检索，支持拼音全拼、首字母、双拼、模糊搜索、错字容错，以及用户行为学习。",
-  "version": "2.0",
+  "name": "PinyinSearch • 拼音搜索",
+  "description": "PinyinSearch 是一个支持拼音搜索的浏览器扩展，支持地址栏拼音检索、标签页跳转、书签/历史/标签搜索。",
+  "version": "1.2",
   "omnibox": {
     "keyword": "j"
   },
@@ -12,42 +12,12 @@
     "48": "icon.png",
     "128": "icon.png"
   },
-  "commands": {
-    "_execute_action": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+P",
-        "mac": "MacCtrl+Shift+P"
-      },
-      "description": "打开拼音搜索"
-    },
-    "close_duplicate_tabs": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+W",
-        "mac": "MacCtrl+Shift+W"
-      },
-      "description": "关闭重复标签页"
-    },
-    "search_bookmarks": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+B",
-        "mac": "MacCtrl+Shift+B"
-      },
-      "description": "快速搜索书签"
-    },
-    "search_history": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+H",
-        "mac": "MacCtrl+Shift+H"
-      },
-      "description": "快速搜索历史记录"
-    }
-  },
   "action": {
     "default_icon": {
       "16": "icon.png",
       "48": "icon.png"
     },
-    "default_title": "PinyinSearch Pro",
+    "default_title": "PinyinSearch",
     "default_popup": "popup.html"
   },
   "background": {
@@ -57,12 +27,6 @@
     "storage",
     "history",
     "tabs",
-    "bookmarks",
-    "downloads",
-    "sessions",
-    "scripting"
-  ],
-  "host_permissions": [
-    "<all_urls>"
+    "bookmarks"
   ]
 }
