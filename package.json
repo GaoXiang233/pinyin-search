@@ -1,7 +1,7 @@
 {
   "name": "chrome-extension-typescript-starter",
-  "version": "1.0.0",
-  "description": "chrome-extension-typescript-starter",
+  "version": "2.0.0",
+  "description": "PinyinSearch Pro - 智能拼音搜索浏览器扩展",
   "main": "index.js",
   "scripts": {
     "watch": "webpack --config webpack/webpack.dev.js --watch",
@@ -18,14 +18,17 @@
   },
   "dependencies": {
     "@radix-ui/themes": "^1.1.2",
+    "flexsearch": "^0.7.43",
     "fuse.js": "^6.6.2",
     "pinyin-pro": "^3.16.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-icons": "^4.11.0"
+    "react-icons": "^4.11.0",
+    "usehooks-ts": "^2.9.1"
   },
   "devDependencies": {
     "@types/chrome": "0.0.158",
+    "@types/flexsearch": "^0.7.6",
     "@types/jest": "^29.5.0",
     "@types/react": "^18.0.29",
     "@types/react-dom": "^18.0.11",
@@ -34,12 +37,12 @@
     "css-loader": "^6.8.1",
     "glob": "^7.1.6",
     "jest": "^29.5.0",
-    "node-sass": "^9.0.0",
     "postcss": "^8.4.28",
     "postcss-loader": "^7.3.3",
     "postcss-preset-env": "^9.1.1",
     "prettier": "^2.2.1",
-    "rimraf": "^3.0.2 ",
+    "rimraf": "^3.0.2",
+    "sass": "^1.69.0",
     "sass-loader": "^13.3.2",
     "style-loader": "^3.3.3",
     "tailwindcss": "^3.3.3",
