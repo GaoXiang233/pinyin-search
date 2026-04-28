@@ -18,51 +18,114 @@ import { unifiedSearchManager, EnhancedSearchResult, SearchOptions } from './uni
 
 let firstMatchItem: EnhancedSearchResult | undefined;
 
+console.log('========================================');
+console.log('[PinyinSearch Pro] Service Worker starting...');
+console.log('========================================');
+
+self.addEventListener('error', (event) => {
+    console.error('[PinyinSearch Pro] GLOBAL ERROR:', event.error);
+    console.error('[PinyinSearch Pro] Error message:', event.message);
+    console.error('[PinyinSearch Pro] Error filename:', event.filename);
+    console.error('[PinyinSearch Pro] Error lineno:', event.lineno);
+    console.error('[PinyinSearch Pro] Error colno:', event.colno);
+    event.preventDefault();
+});
+
+self.addEventListener('unhandledrejection', (event) => {
+    console.error('[PinyinSearch Pro] UNHANDLED PROMISE REJECTION:', event.reason);
+    event.preventDefault();
+});
+
 log('service worker reloaded');
 
-chrome.runtime.onInstalled.addListener(async (details) => {
-    log('onInstalled:', details);
-    
-    await chrome.storage.sync.set({
-        limit: DefaultResultsMaxNum,
-        search_mode: SearchMode.Smart,
-        enable_fuzzy: true,
-        enable_typo_correction: true,
-        use_behavior_weight: true,
-        apply_filters: true,
-    });
+async function safeInit(): Promise<void> {
+    console.log('[PinyinSearch Pro] === SAFE INIT START ===');
+    try {
+        console.log('[PinyinSearch Pro] Setting default storage...');
+        await chrome.storage.sync.set({
+            limit: DefaultResultsMaxNum,
+            search_mode: SearchMode.Smart,
+            enable_fuzzy: true,
+            enable_typo_correction: true,
+            use_behavior_weight: true,
+            apply_filters: true,
+        });
+        console.log('[PinyinSearch Pro] Default storage set successfully');
 
-    await unifiedSearchManager.init();
-    await loadAllData();
+        console.log('[PinyinSearch Pro] Initializing unifiedSearchManager...');
+        await unifiedSearchManager.init();
+        console.log('[PinyinSearch Pro] unifiedSearchManager initialized');
+
+        console.log('[PinyinSearch Pro] Loading all data...');
+        await loadAllData();
+        console.log('[PinyinSearch Pro] === SAFE INIT COMPLETE ===');
+    } catch (error) {
+        console.error('[PinyinSearch Pro] === SAFE INIT FAILED ===');
+        console.error('[PinyinSearch Pro] Error:', error);
+        console.error('[PinyinSearch Pro] Error stack:', (error as Error)?.stack);
+    }
+}
+
+chrome.runtime.onInstalled.addListener(async (details) => {
+    log('[onInstalled] details:', details);
+    console.log('[PinyinSearch Pro] onInstalled triggered, reason:', details.reason);
+    
+    await safeInit();
 });
 
 chrome.runtime.onStartup.addListener(async () => {
-    log('onStartup');
-    await unifiedSearchManager.init();
-    await loadAllData();
+    log('[onStartup]');
+    console.log('[PinyinSearch Pro] onStartup triggered');
+    
+    await safeInit();
 });
 
 async function loadAllData(): Promise<void> {
-    await Promise.all([
-        loadHistory(),
-        loadBookmarks(),
-        loadTabs(),
-        loadDownloads(),
-    ]);
-    log('All data loaded');
+    console.log('[PinyinSearch Pro] loadAllData: Starting...');
+    
+    const startTime = performance.now();
+    
+    try {
+        await Promise.all([
+            loadHistory(),
+            loadBookmarks(),
+            loadTabs(),
+            loadDownloads(),
+        ]);
+        
+        const endTime = performance.now();
+        const stats = unifiedSearchManager.getStats();
+        
+        console.log('[PinyinSearch Pro] loadAllData: COMPLETED in', (endTime - startTime).toFixed(2), 'ms');
+        console.log('[PinyinSearch Pro] loadAllData: totalItems =', stats.totalItems);
+        log('All data loaded');
+    } catch (error) {
+        console.error('[PinyinSearch Pro] loadAllData: FAILED with error:', error);
+        log('Failed to load all data:', error);
+    }
 }
 
 async function loadHistory(): Promise<void> {
     const oneYearAgo = Date.now() - 365 * 24 * 3600 * 1000;
+    let count = 0;
+    
+    console.log('[PinyinSearch Pro] loadHistory: Starting...');
     
     try {
+        console.log('[PinyinSearch Pro] loadHistory: Calling chrome.history.search...');
+        
         const items = await (chrome.history.search as any)({
             text: '',
             startTime: oneYearAgo,
             maxResults: 10000,
         }) as chrome.history.HistoryItem[];
 
+        console.log('[PinyinSearch Pro] loadHistory: chrome.history.search returned', 
+            items ? (Array.isArray(items) ? items.length : typeof items) : 'null/undefined');
+
         if (items && Array.isArray(items)) {
+            console.log('[PinyinSearch Pro] loadHistory: Processing', items.length, 'history items');
+            
             for (const item of items) {
                 if (!item.url || !item.title) continue;
                 unifiedSearchManager.addItem(
@@ -71,19 +134,30 @@ async function loadHistory(): Promise<void> {
                     item.title,
                     item.url
                 );
+                count++;
             }
 
             log(`${items.length} history items loaded`);
+            console.log('[PinyinSearch Pro] loadHistory: Added', count, 'valid history items to search index');
+        } else {
+            console.warn('[PinyinSearch Pro] loadHistory: chrome.history.search returned invalid data');
         }
     } catch (error) {
+        console.error('[PinyinSearch Pro] loadHistory: FAILED:', error);
         log('Failed to load history:', error);
     }
 }
 
 async function loadBookmarks(): Promise<void> {
+    let count = 0;
+    
+    console.log('[PinyinSearch Pro] loadBookmarks: Starting...');
+    
     try {
+        console.log('[PinyinSearch Pro] loadBookmarks: Calling chrome.bookmarks.getTree...');
         const results = await chrome.bookmarks.getTree();
-        let count = 0;
+        console.log('[PinyinSearch Pro] loadBookmarks: chrome.bookmarks.getTree returned, results type:', 
+            results ? (Array.isArray(results) ? results.length : typeof results) : 'null/undefined');
 
         function dfsBookmarkTree(nodes: chrome.bookmarks.BookmarkTreeNode[]): void {
             for (const node of nodes) {
@@ -104,15 +178,23 @@ async function loadBookmarks(): Promise<void> {
 
         dfsBookmarkTree(results);
         log(`${count} bookmarks loaded`);
+        console.log('[PinyinSearch Pro] loadBookmarks: Added', count, 'bookmarks to search index');
     } catch (error) {
+        console.error('[PinyinSearch Pro] loadBookmarks: FAILED:', error);
         log('Failed to load bookmarks:', error);
     }
 }
 
 async function loadTabs(): Promise<void> {
+    console.log('[PinyinSearch Pro] loadTabs: Starting...');
+    
     try {
+        console.log('[PinyinSearch Pro] loadTabs: Calling chrome.tabs.query...');
         const tabs = await chrome.tabs.query({});
+        console.log('[PinyinSearch Pro] loadTabs: chrome.tabs.query returned', tabs.length, 'tabs');
+        
         const cacheManager = unifiedSearchManager.getCacheManager();
+        let count = 0;
 
         for (const tab of tabs) {
             if (tab.id !== undefined && tab.title && tab.url) {
@@ -122,23 +204,34 @@ async function loadTabs(): Promise<void> {
                     tab.title,
                     tab.url
                 );
+                count++;
             }
         }
+
+        console.log('[PinyinSearch Pro] loadTabs: Added', count, 'tabs to search index');
 
         await cacheManager.cacheAllTabs();
         log(`${tabs.length} tabs loaded`);
     } catch (error) {
+        console.error('[PinyinSearch Pro] loadTabs: FAILED:', error);
         log('Failed to load tabs:', error);
     }
 }
 
 async function loadDownloads(): Promise<void> {
+    console.log('[PinyinSearch Pro] loadDownloads: Starting...');
+    
     try {
+        console.log('[PinyinSearch Pro] loadDownloads: Calling chrome.downloads.search...');
         const downloads = await (chrome.downloads.search as any)({
             limit: 1000,
         }) as chrome.downloads.DownloadItem[];
 
+        console.log('[PinyinSearch Pro] loadDownloads: chrome.downloads.search returned', 
+            downloads ? (Array.isArray(downloads) ? downloads.length : typeof downloads) : 'null/undefined');
+
         if (downloads && Array.isArray(downloads)) {
+            let count = 0;
             for (const download of downloads) {
                 if (download.url && download.filename) {
                     unifiedSearchManager.addItem(
@@ -147,12 +240,15 @@ async function loadDownloads(): Promise<void> {
                         download.filename,
                         download.url
                     );
+                    count++;
                 }
             }
 
             log(`${downloads.length} downloads loaded`);
+            console.log('[PinyinSearch Pro] loadDownloads: Added', count, 'valid downloads to search index');
         }
     } catch (error) {
+        console.error('[PinyinSearch Pro] loadDownloads: FAILED:', error);
         log('Failed to load downloads:', error);
     }
 }
@@ -273,6 +369,7 @@ chrome.omnibox.onInputStarted.addListener(() => {
 
 chrome.omnibox.onInputChanged.addListener((text, suggest) => {
     log('omnibox.onInputChanged:', text);
+    console.log('[PinyinSearch Pro] omnibox.onInputChanged: text =', `"${text}"`);
     
     if (!text) {
         firstMatchItem = undefined;
@@ -288,8 +385,15 @@ chrome.omnibox.onInputChanged.addListener((text, suggest) => {
             searchMode: result.search_mode || SearchMode.Smart,
         };
 
+        console.log('[PinyinSearch Pro] omnibox: Calling unifiedSearchManager.search with query:', 
+            `"${text}"`, 'options:', searchOptions);
+        
+        const stats = unifiedSearchManager.getStats();
+        console.log('[PinyinSearch Pro] omnibox: Before search - totalItems =', stats.totalItems);
+
         const results = unifiedSearchManager.search(text, searchOptions);
         log('omnibox results:', results.length);
+        console.log('[PinyinSearch Pro] omnibox: Search returned', results.length, 'results');
 
         if (results.length === 0) {
             firstMatchItem = undefined;
@@ -422,10 +526,16 @@ chrome.commands.onCommand.addListener(async (command) => {
 chrome.runtime.onMessage.addListener(
     (message: Message, sender: chrome.runtime.MessageSender, sendResponse: (response?: any) => void) => {
         log('onMessage:', message, sender);
+        console.log('[PinyinSearch Pro] onMessage: type =', message.type);
 
         switch (message.type) {
             case 'SEARCH': {
                 const query = message.data?.query || '';
+                console.log('[PinyinSearch Pro] SEARCH: query =', `"${query}"`);
+                
+                const statsBefore = unifiedSearchManager.getStats();
+                console.log('[PinyinSearch Pro] SEARCH: totalItems =', statsBefore.totalItems);
+
                 chrome.storage.sync.get(['limit', 'search_mode', 'use_behavior_weight', 'apply_filters']).then((result) => {
                     const searchOptions: SearchOptions = {
                         limit: result.limit || DefaultResultsMaxNum,
@@ -434,10 +544,46 @@ chrome.runtime.onMessage.addListener(
                         applyFilters: result.apply_filters !== false,
                     };
 
+                    console.log('[PinyinSearch Pro] SEARCH: options =', searchOptions);
+
                     const results = unifiedSearchManager.search(query, searchOptions);
                     log('search results:', results.length);
+                    console.log('[PinyinSearch Pro] SEARCH: returned', results.length, 'results');
+                    
+                    if (results.length > 0) {
+                        console.log('[PinyinSearch Pro] SEARCH: first result =', JSON.stringify(results[0].item));
+                    } else {
+                        console.warn('[PinyinSearch Pro] SEARCH: NO RESULTS FOUND!');
+                        console.warn('[PinyinSearch Pro] SEARCH: Query was:', `"${query}"`);
+                        console.warn('[PinyinSearch Pro] SEARCH: Total indexed items:', statsBefore.totalItems);
+                    }
+
                     sendResponse({ data: { results } });
                 });
+                return true;
+            }
+
+            case 'GET_DIAGNOSTICS': {
+                console.log('[PinyinSearch Pro] GET_DIAGNOSTICS: Requested');
+                const stats = unifiedSearchManager.getStats();
+                
+                const diagnostics = {
+                    timestamp: new Date().toISOString(),
+                    totalItems: stats.totalItems,
+                    cacheStats: stats.cacheStats,
+                    behaviorStats: stats.behaviorStats,
+                    searchEngineStatus: 'running',
+                    sampleData: null as any,
+                };
+
+                try {
+                    const allDocs = (unifiedSearchManager as any).getSearchEngine?.()?.getDocCount?.() || 0;
+                    console.log('[PinyinSearch Pro] GET_DIAGNOSTICS: searchEngine doc count =', allDocs);
+                } catch (e) {
+                    console.log('[PinyinSearch Pro] GET_DIAGNOSTICS: Could not get search engine info');
+                }
+
+                sendResponse({ data: { diagnostics } });
                 return true;
             }
 
@@ -450,6 +596,7 @@ chrome.runtime.onMessage.addListener(
 
             case 'GET_STATS': {
                 const stats = unifiedSearchManager.getStats();
+                console.log('[PinyinSearch Pro] GET_STATS:', stats);
                 sendResponse({ data: { stats } });
                 return true;
             }

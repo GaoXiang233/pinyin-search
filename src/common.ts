@@ -88,7 +88,8 @@ export type MessageType =
     | 'ADD_FAVORITE'
     | 'REMOVE_FAVORITE'
     | 'CLEAR_CACHE'
-    | 'GET_RECENT_ITEMS';
+    | 'GET_RECENT_ITEMS'
+    | 'GET_DIAGNOSTICS';
 
 export type Message<T = any> = {
     type: MessageType;
